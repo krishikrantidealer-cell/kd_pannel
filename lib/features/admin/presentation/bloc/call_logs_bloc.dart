@@ -134,6 +134,20 @@ class CallLogsBloc extends Bloc<CallLogsEvent, CallLogsState> {
     _activeCallPollingTimer = null;
   }
 
+  void _reloadCurrentFilters({int? page}) {
+    if (isClosed) return;
+    add(FetchCallLogsEvent(
+      page: page ?? state.page,
+      type: state.selectedType,
+      status: state.selectedStatus,
+      agentId: state.selectedAgentId,
+      search: state.searchQuery,
+      timeframe: state.selectedTimeframe,
+      startDate: state.startDate,
+      endDate: state.endDate,
+    ));
+  }
+
   @override
   Future<void> close() {
     _stopActiveCallPolling();
@@ -356,7 +370,7 @@ const List<Map<String, dynamic>> kTelephonyConfiguredAgents = [
           activeCallLogId: callLogId?.toString(),
           successMessage: '📱 Call dispatched! Ringing customer and agent...',
         ));
-        add(FetchCallLogsEvent(page: 1, type: state.selectedType, status: state.selectedStatus, agentId: state.selectedAgentId));
+        _reloadCurrentFilters(page: 1);
       } else {
         final body = jsonDecode(res.body);
         debugPrint('[CallLogsBloc] Call trigger failed: ${body['message']}');
@@ -436,7 +450,7 @@ const List<Map<String, dynamic>> kTelephonyConfiguredAgents = [
           clearActiveCallLogId: true,
           successMessage: 'Call disposition saved and synced to customer timeline',
         ));
-        add(FetchCallLogsEvent(page: state.page, type: state.selectedType, status: state.selectedStatus, agentId: state.selectedAgentId));
+        _reloadCurrentFilters();
         add(FetchFollowUpsEvent(agentId: state.selectedAgentId));
       } else {
         final body = jsonDecode(res.body);
@@ -699,13 +713,7 @@ const List<Map<String, dynamic>> kTelephonyConfiguredAgents = [
     if (state.page == 1) {
       _wsDebounceFetchTimer?.cancel();
       _wsDebounceFetchTimer = Timer(const Duration(milliseconds: 1500), () {
-        add(FetchCallLogsEvent(
-          page: 1,
-          type: state.selectedType,
-          status: state.selectedStatus,
-          agentId: state.selectedAgentId,
-          search: state.searchQuery,
-        ));
+        _reloadCurrentFilters(page: 1);
       });
     }
   }
@@ -836,7 +844,7 @@ const List<Map<String, dynamic>> kTelephonyConfiguredAgents = [
           successMessage: 'Follow-up callback marked as completed',
         ));
         add(FetchFollowUpsEvent(bucket: state.selectedFollowUpBucket, agentId: state.selectedAgentId));
-        add(FetchCallLogsEvent(page: state.page, type: state.selectedType, status: state.selectedStatus, agentId: state.selectedAgentId));
+        _reloadCurrentFilters();
       } else {
         final body = jsonDecode(res.body);
         emit(state.copyWith(errorMessage: body['message'] ?? 'Failed to complete follow-up'));
