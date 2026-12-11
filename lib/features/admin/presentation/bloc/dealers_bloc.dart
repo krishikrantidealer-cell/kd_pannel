@@ -106,12 +106,14 @@ class DealersBloc extends Bloc<DealersEvent, DealersState> {
     FetchDealerDetailsEvent event,
     Emitter<DealersState> emit,
   ) async {
+    final existingId = (state.currentDealerDetails?['_id'] ?? state.currentDealerDetails?['id'])?.toString();
+    final isNewDealer = existingId != event.userId;
     emit(state.copyWith(
       isLoadingProfile: true,
-      currentDealerEvents: [],
-      currentDealerOrders: [],
-      eventsNextCursor: null,
-      hasReachedMaxEvents: false,
+      currentDealerEvents: isNewDealer ? [] : null,
+      currentDealerOrders: isNewDealer ? [] : null,
+      eventsNextCursor: isNewDealer ? null : state.eventsNextCursor,
+      hasReachedMaxEvents: isNewDealer ? false : state.hasReachedMaxEvents,
     ));
     try {
       final user = await _userRepo.getUserById(event.userId);
@@ -152,9 +154,6 @@ class DealersBloc extends Bloc<DealersEvent, DealersState> {
   ) async {
     emit(state.copyWith(
       isLoadingEvents: true,
-      currentDealerEvents: [],
-      eventsNextCursor: null,
-      hasReachedMaxEvents: false,
     ));
     try {
       final result = await AnalyticsService().fetchEventsPaged(
