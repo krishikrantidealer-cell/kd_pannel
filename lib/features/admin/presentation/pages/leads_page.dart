@@ -653,6 +653,7 @@ class _LeadsPageState extends State<LeadsPage> {
             'aadharBack': u['aadharBack'] ?? '',
             'panCard': u['panCard'] ?? u['panImage'] ?? '',
             'status': u['status'] ?? u['leadStatus'] ?? 'prospect',
+            'currentStage': u['currentStage'] ?? 'New',
             'notes': u['notes'] ?? u['leadNotes'] ?? '',
             'createdAt': u['createdAt'],
             'updatedAt': u['updatedAt'],
@@ -3167,7 +3168,11 @@ class _LeadRowState extends State<_LeadRow> {
                     ),
                   ),
                 // Status Cell
-                _statusCell(widget.lead['status'] ?? 'prospect', flex: 1.4),
+                _statusCell(
+                  widget.lead['status'] ?? 'prospect',
+                  stage: (widget.lead['currentStage'] ?? '').toString(),
+                  flex: 1.4,
+                ),
                 // Action Buttons Cell
                 Expanded(
                   flex: 14,
@@ -3506,7 +3511,7 @@ class _LeadRowState extends State<_LeadRow> {
     );
   }
 
-  Widget _statusCell(String status, {double flex = 1.0}) {
+  Widget _statusCell(String status, {String stage = '', double flex = 1.0}) {
     Color color = Colors.grey;
     switch (status.toLowerCase()) {
       case 'kyc pending':
@@ -3550,37 +3555,56 @@ class _LeadRowState extends State<_LeadRow> {
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
                 ),
-                const SizedBox(width: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _formatStatusName(status),
+                      style: GoogleFonts.outfit(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (stage.isNotEmpty) ...[
+                const SizedBox(height: 4),
                 Text(
-                  _formatStatusName(status),
+                  'Stage: $stage',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: color,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF64748B),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
