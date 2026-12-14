@@ -201,15 +201,26 @@ class OrderRepository {
 
   /// Fetch admin orders with query params.
   Future<List<dynamic>> fetchAdminOrders(String queryParams) async {
-    final response = await _apiClient.get('/orders/admin/all$queryParams');
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      if (data['success'] == true) {
-        return (data['orders'] as List? ?? []);
+    for (int attempt = 0; attempt < 2; attempt++) {
+      final response = await _apiClient.get('/orders/admin/all$queryParams');
+      if (response.statusCode == 200) {
+        try {
+          final data = jsonDecode(response.body);
+          if (data['success'] == true) {
+            return (data['orders'] as List? ?? []);
+          }
+          throw Exception(data['message'] ?? 'Failed to load orders');
+        } on FormatException {
+          if (attempt == 0) {
+            await Future.delayed(const Duration(milliseconds: 300));
+            continue;
+          }
+          rethrow;
+        }
       }
-      throw Exception(data['message'] ?? 'Failed to load orders');
+      throw Exception('Failed to load orders. Status code: ${response.statusCode}');
     }
-    throw Exception('Failed to load orders. Status code: ${response.statusCode}');
+    throw Exception('Failed to load orders');
   }
 
   /// Fetch all estimates

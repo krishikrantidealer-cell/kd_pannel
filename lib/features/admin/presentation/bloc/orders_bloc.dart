@@ -8,6 +8,7 @@ import 'package:kd_pannel/features/admin/presentation/bloc/orders_state.dart';
 
 class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   StreamSubscription? _wsSubscription;
+  Timer? _wsDebounce;
   final OrderRepository _orderRepo = OrderRepository();
 
   OrdersBloc() : super(const OrdersState()) {
@@ -18,19 +19,25 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     on<UpdateSingleOrderEvent>(_onUpdateSingleOrder);
 
     _wsSubscription = WebSocketService().ordersUpdates.listen((_) {
-      if (!isClosed) {
-        add(const FetchOrdersEvent(forceRefresh: true));
-      }
+      if (isClosed) return;
+      _wsDebounce?.cancel();
+      _wsDebounce = Timer(const Duration(seconds: 2), () {
+        if (!isClosed) {
+          add(const FetchOrdersEvent(forceRefresh: true));
+        }
+      });
     });
   }
 
   @override
   Future<void> close() {
+    _wsDebounce?.cancel();
     _wsSubscription?.cancel();
     return super.close();
   }
 
   void _onResetOrders(ResetOrdersEvent event, Emitter<OrdersState> emit) {
+    _wsDebounce?.cancel();
     emit(const OrdersState());
   }
 
@@ -40,7 +47,10 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   ) async {
     if (state.status == OrdersStatus.loading) return;
 
-    emit(state.copyWith(status: OrdersStatus.loading));
+    final hasExistingOrders = state.orders.isNotEmpty;
+    if (!hasExistingOrders || !event.forceRefresh) {
+      emit(state.copyWith(status: OrdersStatus.loading, errorMessage: null));
+    }
     try {
       String queryParams = '';
       if (state.selectedRange != null && state.selectedRange!.startDate != null) {
@@ -75,10 +85,14 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         orders: parsedOrders,
       ));
     } catch (e) {
-      emit(state.copyWith(
-        status: OrdersStatus.failure,
-        errorMessage: 'Connection error: ${e.toString().replaceAll('Exception: ', '')}',
-      ));
+      if (hasExistingOrders) {
+        emit(state.copyWith(status: OrdersStatus.success));
+      } else {
+        emit(state.copyWith(
+          status: OrdersStatus.failure,
+          errorMessage: 'Connection error: ${e.toString().replaceAll('Exception: ', '')}',
+        ));
+      }
     }
   }
 
