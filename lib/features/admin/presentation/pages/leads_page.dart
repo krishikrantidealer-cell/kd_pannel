@@ -3901,6 +3901,15 @@ class _MasterLeadsAnalyticsHeaderState
 
     final agentAssigned = agentStats['assignedInDay'] ?? 0;
     final selectedAgentName = agentStats['agentName'] ?? 'All Sales Team';
+    final bool useAgentScope = isSales || widget.state.selectedDailyAgentId != null;
+    final int callsTotal = ((useAgentScope ? agentStats['callsTotal'] : teamStats['totalCallsInDay']) ?? 0 as num).toInt();
+    final int callsAnswered = ((useAgentScope ? agentStats['callsAnswered'] : teamStats['totalCallsAnsweredInDay']) ?? 0 as num).toInt();
+    final int leadsWorked = ((useAgentScope ? agentStats['leadsWorkedInDay'] : teamStats['totalLeadsWorkedInDay']) ?? 0 as num).toInt();
+    final int untouchedNew = ((useAgentScope ? agentStats['untouchedNewCount'] : teamStats['totalUntouchedNew']) ?? 0 as num).toInt();
+    final int ordersInDay = ((useAgentScope ? agentStats['ordersInDay'] : teamStats['totalOrdersInDay']) ?? 0 as num).toInt();
+    final double gmvInDay = ((useAgentScope ? agentStats['gmvInDay'] : teamStats['totalGmvInDay']) ?? 0 as num).toDouble();
+    final List<dynamic> agentBreakdown =
+        (dailyStats['agentBreakdown'] as List<dynamic>?) ?? const [];
 
     final selectedDate = widget.state.selectedDailyDate ?? DateTime.now();
     final dateStr =
@@ -4457,9 +4466,174 @@ class _MasterLeadsAnalyticsHeaderState
               );
             },
           ),
-          if (!isSales) ...[
-            const SizedBox(height: 12),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              _buildReportingPill(
+                icon: Icons.call_outlined,
+                label: 'Calls',
+                value: '$callsAnswered/$callsTotal ans',
+                color: Colors.teal,
+              ),
+              _buildReportingPill(
+                icon: Icons.touch_app_outlined,
+                label: 'Leads Worked',
+                value: '$leadsWorked',
+                color: Colors.indigo,
+              ),
+              _buildReportingPill(
+                icon: Icons.mark_email_unread_outlined,
+                label: 'Untouched New',
+                value: '$untouchedNew',
+                color: untouchedNew > 0 ? Colors.deepOrange : Colors.green,
+              ),
+              _buildReportingPill(
+                icon: Icons.shopping_bag_outlined,
+                label: 'Orders',
+                value: '$ordersInDay (₹${gmvInDay.toStringAsFixed(0)})',
+                color: AppTheme.primaryColor,
+              ),
+            ],
+          ),
+          if (!isSales && agentBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  dense: true,
+                  leading: const Icon(
+                    Icons.analytics_outlined,
+                    size: 18,
+                    color: AppTheme.primaryColor,
+                  ),
+                  title: Text(
+                    'Agent Daily Reporting (${agentBreakdown.length} agents on $dateStr)',
+                    style: GoogleFonts.outfit(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        headingRowHeight: 34,
+                        dataRowMinHeight: 36,
+                        dataRowMaxHeight: 40,
+                        columnSpacing: 18,
+                        horizontalMargin: 8,
+                        columns: [
+                          DataColumn(label: Text('Agent', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('Assigned', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('Calls (Ans/Tot)', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('Worked', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('Untouched New', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('KYC', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('Orders', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                          DataColumn(numeric: true, label: Text('GMV', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                        ],
+                        rows: agentBreakdown.map((raw) {
+                          final row = raw as Map<String, dynamic>;
+                          final rowAgentId = row['agentId']?.toString();
+                          final isSelected = rowAgentId != null && rowAgentId == widget.state.selectedDailyAgentId;
+                          final rCallsTot = ((row['callsTotal'] ?? 0) as num).toInt();
+                          final rCallsAns = ((row['callsAnswered'] ?? 0) as num).toInt();
+                          final rUntouched = ((row['untouchedNewCount'] ?? 0) as num).toInt();
+                          final rGmv = ((row['gmvInDay'] ?? 0) as num).toDouble();
+                          return DataRow(
+                            selected: isSelected,
+                            onSelectChanged: rowAgentId == null
+                                ? null
+                                : (_) {
+                                    context.read<LeadsBloc>().add(
+                                          FetchDailyLeadStatsEvent(
+                                            selectedDate: selectedDate,
+                                            selectedAgentId: isSelected ? null : rowAgentId,
+                                          ),
+                                        );
+                                  },
+                            cells: [
+                              DataCell(Text(
+                                (row['agentName'] ?? 'Agent').toString(),
+                                style: GoogleFonts.outfit(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                ),
+                              )),
+                              DataCell(Text('${row['assignedInDay'] ?? 0}', style: GoogleFonts.outfit(fontSize: 12))),
+                              DataCell(Text('$rCallsAns/$rCallsTot', style: GoogleFonts.outfit(fontSize: 12))),
+                              DataCell(Text('${row['leadsWorkedInDay'] ?? 0}', style: GoogleFonts.outfit(fontSize: 12))),
+                              DataCell(Text(
+                                '$rUntouched',
+                                style: GoogleFonts.outfit(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: rUntouched > 0 ? Colors.deepOrange : Colors.green,
+                                ),
+                              )),
+                              DataCell(Text('${row['kycApprovedInDay'] ?? 0}', style: GoogleFonts.outfit(fontSize: 12, color: AppTheme.success))),
+                              DataCell(Text('${row['ordersInDay'] ?? 0}', style: GoogleFonts.outfit(fontSize: 12))),
+                              DataCell(Text('₹${rGmv.toStringAsFixed(0)}', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600))),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReportingPill({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ',
+            style: GoogleFonts.outfit(
+              fontSize: 12,
+              color: AppTheme.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: GoogleFonts.outfit(
+              fontSize: 12,
+              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
