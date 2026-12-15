@@ -11,10 +11,11 @@ abstract class OrdersEvent extends Equatable {
 
 class FetchOrdersEvent extends OrdersEvent {
   final bool forceRefresh;
-  const FetchOrdersEvent({this.forceRefresh = false});
+  final bool showLoading;
+  const FetchOrdersEvent({this.forceRefresh = false, this.showLoading = false});
 
   @override
-  List<Object?> get props => [forceRefresh];
+  List<Object?> get props => [forceRefresh, showLoading];
 }
 
 class UpdateOrdersFilterEvent extends OrdersEvent {
@@ -23,6 +24,7 @@ class UpdateOrdersFilterEvent extends OrdersEvent {
   final String? selectedPaymentStatus;
   final String? selectedPaymentMethod;
   final String? selectedOrderSource;
+  final String? selectedAgent;
   final String? selectedTimeframe;
   final PickerDateRange? selectedRange;
   final bool resetRange;
@@ -35,6 +37,7 @@ class UpdateOrdersFilterEvent extends OrdersEvent {
     this.selectedPaymentStatus,
     this.selectedPaymentMethod,
     this.selectedOrderSource,
+    this.selectedAgent,
     this.selectedTimeframe,
     this.selectedRange,
     this.resetRange = false,
@@ -49,6 +52,7 @@ class UpdateOrdersFilterEvent extends OrdersEvent {
         selectedPaymentStatus,
         selectedPaymentMethod,
         selectedOrderSource,
+        selectedAgent,
         selectedTimeframe,
         selectedRange,
         resetRange,

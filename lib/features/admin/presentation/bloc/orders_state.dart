@@ -14,8 +14,10 @@ class OrdersState extends Equatable {
   final String selectedPaymentStatus;
   final String selectedPaymentMethod;
   final String selectedOrderSource;
+  final String selectedAgent;
   final String selectedTimeframe;
   final PickerDateRange? selectedRange;
+  final bool isFilterLoading;
   final int currentPage;
   final int pageSize;
   
@@ -30,8 +32,10 @@ class OrdersState extends Equatable {
     this.selectedPaymentStatus = 'All Payments',
     this.selectedPaymentMethod = 'All Methods',
     this.selectedOrderSource = 'All Sources',
+    this.selectedAgent = 'All Agents',
     this.selectedTimeframe = 'All Time',
     this.selectedRange,
+    this.isFilterLoading = false,
     this.currentPage = 1,
     this.pageSize = 10,
     this.errorMessage,
@@ -45,8 +49,10 @@ class OrdersState extends Equatable {
     String? selectedPaymentStatus,
     String? selectedPaymentMethod,
     String? selectedOrderSource,
+    String? selectedAgent,
     String? selectedTimeframe,
     PickerDateRange? selectedRange,
+    bool? isFilterLoading,
     int? currentPage,
     int? pageSize,
     String? errorMessage,
@@ -59,8 +65,10 @@ class OrdersState extends Equatable {
       selectedPaymentStatus: selectedPaymentStatus ?? this.selectedPaymentStatus,
       selectedPaymentMethod: selectedPaymentMethod ?? this.selectedPaymentMethod,
       selectedOrderSource: selectedOrderSource ?? this.selectedOrderSource,
+      selectedAgent: selectedAgent ?? this.selectedAgent,
       selectedTimeframe: selectedTimeframe ?? this.selectedTimeframe,
       selectedRange: selectedRange ?? this.selectedRange,
+      isFilterLoading: isFilterLoading ?? this.isFilterLoading,
       currentPage: currentPage ?? this.currentPage,
       pageSize: pageSize ?? this.pageSize,
       errorMessage: errorMessage, // Reset if not explicitly set
@@ -75,7 +83,9 @@ class OrdersState extends Equatable {
     String? selectedPaymentStatus,
     String? selectedPaymentMethod,
     String? selectedOrderSource,
+    String? selectedAgent,
     String? selectedTimeframe,
+    bool? isFilterLoading,
     int? currentPage,
     int? pageSize,
     String? errorMessage,
@@ -88,8 +98,10 @@ class OrdersState extends Equatable {
       selectedPaymentStatus: selectedPaymentStatus ?? this.selectedPaymentStatus,
       selectedPaymentMethod: selectedPaymentMethod ?? this.selectedPaymentMethod,
       selectedOrderSource: selectedOrderSource ?? this.selectedOrderSource,
+      selectedAgent: selectedAgent ?? this.selectedAgent,
       selectedTimeframe: selectedTimeframe ?? this.selectedTimeframe,
       selectedRange: null,
+      isFilterLoading: isFilterLoading ?? this.isFilterLoading,
       currentPage: currentPage ?? this.currentPage,
       pageSize: pageSize ?? this.pageSize,
       errorMessage: errorMessage,
@@ -132,8 +144,10 @@ class OrdersState extends Equatable {
         selectedPaymentStatus,
         selectedPaymentMethod,
         selectedOrderSource,
+        selectedAgent,
         selectedTimeframe,
         selectedRange,
+        isFilterLoading,
         currentPage,
         pageSize,
         errorMessage,

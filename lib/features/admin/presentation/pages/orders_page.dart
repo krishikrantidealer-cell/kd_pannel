@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kd_pannel/app_theme.dart';
+import 'package:kd_pannel/core/auth/auth_service.dart';
 import 'package:kd_pannel/core/responsive/responsive.dart';
 import 'package:kd_pannel/features/shared/widgets/advanced_stat_card_widget.dart';
 import 'package:kd_pannel/features/admin/data/models/order_model.dart';
@@ -115,11 +116,19 @@ class _OrdersPageState extends State<OrdersPage> {
           (state.selectedOrderSource == 'Panel Orders' && order.isPanelOrder) ||
           (state.selectedOrderSource == 'App Orders' && !order.isPanelOrder);
 
+      final String agentLabel = (order.assignedAgent ?? '').trim().isEmpty
+          ? 'Unassigned'
+          : order.assignedAgent!.trim();
+      final matchesAgent =
+          state.selectedAgent == 'All Agents' ||
+          agentLabel.toLowerCase() == state.selectedAgent.toLowerCase();
+
       return matchesSearch &&
           matchesOrderStatus &&
           matchesPaymentStatus &&
           matchesPaymentMethod &&
-          matchesOrderSource;
+          matchesOrderSource &&
+          matchesAgent;
     }).toList();
   }
 
@@ -414,17 +423,53 @@ class _OrdersPageState extends State<OrdersPage> {
                             ),
                             child: _buildFilterControls(isMobile, state),
                           ),
+                          if (state.isFilterLoading) ...[
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: screenPadding.left,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: const LinearProgressIndicator(
+                                      minHeight: 3,
+                                      color: AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Loading orders for selected filter...',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           // Orders Table
-                          _buildOrdersTable(
-                            paginatedOrders,
-                            filtered.length,
-                            isMobile,
-                            screenPadding,
-                            state,
-                            currentPage,
-                            allUsers,
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 180),
+                            opacity: state.isFilterLoading ? 0.45 : 1.0,
+                            child: IgnorePointer(
+                              ignoring: state.isFilterLoading,
+                              child: _buildOrdersTable(
+                                paginatedOrders,
+                                filtered.length,
+                                isMobile,
+                                screenPadding,
+                                state,
+                                currentPage,
+                                allUsers,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -854,6 +899,18 @@ class _OrdersPageState extends State<OrdersPage> {
       'Last 3 Months',
     ];
 
+    final Set<String> distinctAgents = {};
+    for (final o in state.orders) {
+      final ag = (o.assignedAgent ?? '').trim();
+      distinctAgents.add(ag.isEmpty ? 'Unassigned' : ag);
+    }
+    if (state.selectedAgent != 'All Agents') {
+      distinctAgents.add(state.selectedAgent);
+    }
+    final sortedAgents = distinctAgents.toList()..sort();
+    final List<String> agentOptions = ['All Agents', ...sortedAgents];
+    final bool showAgentFilter = !AuthService().isSales;
+
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -929,6 +986,21 @@ class _OrdersPageState extends State<OrdersPage> {
               ),
             ],
           ),
+          if (showAgentFilter) ...[
+            const SizedBox(height: 12),
+            _buildDropdown(
+              agentOptions,
+              state.selectedAgent,
+              (val) {
+                context.read<OrdersBloc>().add(
+                  UpdateOrdersFilterEvent(
+                    selectedAgent: val!,
+                    currentPage: 1,
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       );
     }
@@ -972,6 +1044,14 @@ class _OrdersPageState extends State<OrdersPage> {
                 UpdateOrdersFilterEvent(selectedPaymentMethod: val!, currentPage: 1),
               );
             }, width: 130),
+            if (showAgentFilter) ...[
+              const SizedBox(width: 12),
+              _buildDropdown(agentOptions, state.selectedAgent, (val) {
+                context.read<OrdersBloc>().add(
+                  UpdateOrdersFilterEvent(selectedAgent: val!, currentPage: 1),
+                );
+              }, width: 170),
+            ],
             const Spacer(),
           ],
         ),

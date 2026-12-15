@@ -45,11 +45,17 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     FetchOrdersEvent event,
     Emitter<OrdersState> emit,
   ) async {
-    if (state.status == OrdersStatus.loading) return;
+    if (state.status == OrdersStatus.loading && !event.showLoading) return;
 
     final hasExistingOrders = state.orders.isNotEmpty;
     if (!hasExistingOrders || !event.forceRefresh) {
-      emit(state.copyWith(status: OrdersStatus.loading, errorMessage: null));
+      emit(state.copyWith(
+        status: OrdersStatus.loading,
+        isFilterLoading: true,
+        errorMessage: null,
+      ));
+    } else if (event.showLoading) {
+      emit(state.copyWith(isFilterLoading: true, errorMessage: null));
     }
     try {
       String queryParams = '';
@@ -102,13 +108,18 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
       emit(state.copyWith(
         status: OrdersStatus.success,
         orders: parsedOrders,
+        isFilterLoading: false,
       ));
     } catch (e) {
       if (hasExistingOrders) {
-        emit(state.copyWith(status: OrdersStatus.success));
+        emit(state.copyWith(
+          status: OrdersStatus.success,
+          isFilterLoading: false,
+        ));
       } else {
         emit(state.copyWith(
           status: OrdersStatus.failure,
+          isFilterLoading: false,
           errorMessage: 'Connection error: ${e.toString().replaceAll('Exception: ', '')}',
         ));
       }
@@ -126,6 +137,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         selectedPaymentStatus: event.selectedPaymentStatus,
         selectedPaymentMethod: event.selectedPaymentMethod,
         selectedOrderSource: event.selectedOrderSource,
+        selectedAgent: event.selectedAgent,
         selectedTimeframe: event.selectedTimeframe,
         currentPage: event.currentPage,
         pageSize: event.pageSize,
@@ -137,6 +149,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         selectedPaymentStatus: event.selectedPaymentStatus,
         selectedPaymentMethod: event.selectedPaymentMethod,
         selectedOrderSource: event.selectedOrderSource,
+        selectedAgent: event.selectedAgent,
         selectedTimeframe: event.selectedTimeframe,
         selectedRange: event.selectedRange,
         currentPage: event.currentPage,
@@ -144,9 +157,9 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
       ));
     }
 
-    // If timeframe or range changed, trigger a fresh fetch
+    // If timeframe or range changed, trigger a fresh fetch with visible loading state
     if (event.selectedTimeframe != null || event.selectedRange != null || event.resetRange) {
-      add(const FetchOrdersEvent(forceRefresh: true));
+      add(const FetchOrdersEvent(forceRefresh: true, showLoading: true));
     }
   }
 
