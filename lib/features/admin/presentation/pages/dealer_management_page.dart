@@ -3464,6 +3464,8 @@ class _DealerRowState extends State<_DealerRow> {
                   stage: widget.dealer.totalOrders >= 2
                       ? 'Repeat order'
                       : (widget.dealer.totalOrders == 1 ? 'First order' : 'KYC verified'),
+                  isInactive: widget.dealer.isInactive,
+                  totalOrders: widget.dealer.totalOrders,
                   flex: 16,
                 ),
                 // Orders Cell
@@ -3800,7 +3802,13 @@ class _DealerRowState extends State<_DealerRow> {
     }
   }
 
-  Widget _statusCell(String status, {String stage = '', int flex = 1}) {
+  Widget _statusCell(
+    String status, {
+    String stage = '',
+    bool isInactive = false,
+    int totalOrders = 0,
+    int flex = 1,
+  }) {
     Color color = Colors.grey;
     switch (status.toLowerCase()) {
       case 'kyc pending':
@@ -3894,6 +3902,30 @@ class _DealerRowState extends State<_DealerRow> {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              if (isInactive || totalOrders == 0) ...[
+                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isInactive
+                        ? Colors.deepOrange.withValues(alpha: 0.1)
+                        : Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    isInactive ? 'Dormant 30d+' : 'No Orders Yet',
+                    style: GoogleFonts.outfit(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: isInactive
+                          ? Colors.deepOrange.shade700
+                          : Colors.amber.shade800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ],

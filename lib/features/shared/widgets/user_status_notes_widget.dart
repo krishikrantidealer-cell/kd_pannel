@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:kd_pannel/app_theme.dart';
+import 'package:kd_pannel/core/network/api_client.dart';
 import 'package:kd_pannel/core/responsive/responsive.dart';
 import 'package:syncfusion_flutter_datepicker/datepicker.dart';
 
@@ -215,6 +216,8 @@ class _UserStatusNotesWidgetState extends State<UserStatusNotesWidget>
   NoteType? _filterType;
   NotePriority? _filterPriority;
   String _sortOrder = 'newest';
+  DateTime? _nextFollowUpAt;
+  bool _savingFollowUp = false;
 
   late AnimationController _composerAnim;
   late Animation<double> _composerFade;
@@ -293,6 +296,9 @@ class _UserStatusNotesWidgetState extends State<UserStatusNotesWidget>
       _selectedType.key,
       _selectedPriority.key,
     );
+    if (_nextFollowUpAt != null) {
+      _persistFollowUp(_nextFollowUpAt);
+    }
     setState(() {
       _notesController.clear();
       _selectedType = NoteType.general;
@@ -306,6 +312,147 @@ class _UserStatusNotesWidgetState extends State<UserStatusNotesWidget>
     if (_composerExpanded) return;
     setState(() => _composerExpanded = true);
     _composerAnim.forward();
+  }
+
+  Future<void> _persistFollowUp(DateTime? dt) async {
+    setState(() => _savingFollowUp = true);
+    try {
+      await ApiClient().put('/users/${widget.userId}', {
+        'nextFollowUpAt': dt?.toUtc().toIso8601String(),
+      });
+      if (mounted) {
+        setState(() => _nextFollowUpAt = dt);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              dt == null
+                  ? 'Follow-up reminder cleared'
+                  : 'Follow-up scheduled for ${dt.day}/${dt.month}/${dt.year}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _savingFollowUp = false);
+    }
+  }
+
+  Widget _buildFollowUpScheduleRow() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, 11, 0);
+    final tomorrow = today.add(const Duration(days: 1));
+    final in3Days = today.add(const Duration(days: 3));
+
+    Widget quickChip(String label, DateTime dt) {
+      final isSel = _nextFollowUpAt != null &&
+          _nextFollowUpAt!.year == dt.year &&
+          _nextFollowUpAt!.month == dt.month &&
+          _nextFollowUpAt!.day == dt.day;
+      return InkWell(
+        onTap: _savingFollowUp ? null : () => _persistFollowUp(dt),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isSel
+                ? Colors.indigo.withValues(alpha: 0.14)
+                : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSel ? Colors.indigo : Colors.grey.shade300,
+            ),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.outfit(
+              fontSize: 11,
+              fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+              color: isSel ? Colors.indigo.shade700 : AppTheme.textPrimary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.event_repeat_rounded,
+                  size: 14, color: Colors.indigo.shade600),
+              const SizedBox(width: 4),
+              Text(
+                'Next Follow-up:',
+                style: GoogleFonts.outfit(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          quickChip('Today', today),
+          quickChip('Tomorrow', tomorrow),
+          quickChip('+3 Days', in3Days),
+          InkWell(
+            onTap: _savingFollowUp
+                ? null
+                : () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _nextFollowUpAt ?? tomorrow,
+                      firstDate: today,
+                      lastDate: today.add(const Duration(days: 365)),
+                    );
+                    if (picked != null) {
+                      await _persistFollowUp(
+                        DateTime(picked.year, picked.month, picked.day, 11, 0),
+                      );
+                    }
+                  },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                _nextFollowUpAt != null
+                    ? 'Picked: ${_nextFollowUpAt!.day}/${_nextFollowUpAt!.month}'
+                    : 'Pick Date',
+                style: GoogleFonts.outfit(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          if (_nextFollowUpAt != null)
+            InkWell(
+              onTap: _savingFollowUp ? null : () => _persistFollowUp(null),
+              child: Text(
+                'Clear',
+                style: GoogleFonts.outfit(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.red.shade600,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _showDatePicker() {
@@ -1128,6 +1275,8 @@ class _UserStatusNotesWidgetState extends State<UserStatusNotesWidget>
                     ),
                   ),
                 ),
+
+                _buildFollowUpScheduleRow(),
 
                 if (!_composerExpanded && _statusChanged)
                   Padding(

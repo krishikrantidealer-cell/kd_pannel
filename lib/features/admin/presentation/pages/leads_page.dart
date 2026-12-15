@@ -654,6 +654,8 @@ class _LeadsPageState extends State<LeadsPage> {
             'panCard': u['panCard'] ?? u['panImage'] ?? '',
             'status': u['status'] ?? u['leadStatus'] ?? 'prospect',
             'currentStage': u['currentStage'] ?? 'New',
+            'lastActivityAt': u['lastActivityAt'] ?? u['updatedAt'],
+            'nextFollowUpAt': u['nextFollowUpAt'],
             'notes': u['notes'] ?? u['leadNotes'] ?? '',
             'createdAt': u['createdAt'],
             'updatedAt': u['updatedAt'],
@@ -3171,6 +3173,8 @@ class _LeadRowState extends State<_LeadRow> {
                 _statusCell(
                   widget.lead['status'] ?? 'prospect',
                   stage: (widget.lead['currentStage'] ?? '').toString(),
+                  lastActivityAt: widget.lead['lastActivityAt']?.toString(),
+                  nextFollowUpAt: widget.lead['nextFollowUpAt']?.toString(),
                   flex: 1.4,
                 ),
                 // Action Buttons Cell
@@ -3511,7 +3515,13 @@ class _LeadRowState extends State<_LeadRow> {
     );
   }
 
-  Widget _statusCell(String status, {String stage = '', double flex = 1.0}) {
+  Widget _statusCell(
+    String status, {
+    String stage = '',
+    String? lastActivityAt,
+    String? nextFollowUpAt,
+    double flex = 1.0,
+  }) {
     Color color = Colors.grey;
     switch (status.toLowerCase()) {
       case 'kyc pending':
@@ -3604,11 +3614,79 @@ class _LeadRowState extends State<_LeadRow> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
+              if (_formatRelativeShort(lastActivityAt).isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Touched ${_formatRelativeShort(lastActivityAt)}',
+                  style: GoogleFonts.outfit(
+                    fontSize: 9.5,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              if (_followUpBadgeText(nextFollowUpAt) != null) ...[
+                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: _isFollowUpOverdue(nextFollowUpAt)
+                        ? Colors.red.withValues(alpha: 0.1)
+                        : Colors.indigo.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    _followUpBadgeText(nextFollowUpAt)!,
+                    style: GoogleFonts.outfit(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: _isFollowUpOverdue(nextFollowUpAt)
+                          ? Colors.red.shade700
+                          : Colors.indigo.shade700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  String _formatRelativeShort(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return '';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  bool _isFollowUpOverdue(String? iso) {
+    if (iso == null || iso.isEmpty) return false;
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return false;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    return dt.isBefore(todayStart);
+  }
+
+  String? _followUpBadgeText(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return null;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final tomorrowStart = todayStart.add(const Duration(days: 1));
+    if (dt.isBefore(todayStart)) return 'Follow-up Overdue';
+    if (dt.isBefore(tomorrowStart)) return 'Follow-up Today';
+    return 'Follow-up ${dt.day}/${dt.month}';
   }
 }
 
@@ -3910,6 +3988,12 @@ class _MasterLeadsAnalyticsHeaderState
     final double gmvInDay = ((useAgentScope ? agentStats['gmvInDay'] : teamStats['totalGmvInDay']) ?? 0 as num).toDouble();
     final List<dynamic> agentBreakdown =
         (dailyStats['agentBreakdown'] as List<dynamic>?) ?? const [];
+    final Map<String, dynamic> funnelCounts =
+        (dailyStats['funnelCounts'] as Map<String, dynamic>?) ?? const {};
+    final Map<String, dynamic> slaAlerts =
+        (dailyStats['slaAlerts'] as Map<String, dynamic>?) ?? const {};
+    final Map<String, dynamic> velocity =
+        (dailyStats['velocity'] as Map<String, dynamic>?) ?? const {};
 
     final selectedDate = widget.state.selectedDailyDate ?? DateTime.now();
     final dateStr =
@@ -4497,6 +4581,148 @@ class _MasterLeadsAnalyticsHeaderState
               ),
             ],
           ),
+          if (slaAlerts.isNotEmpty || funnelCounts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                _buildReportingPill(
+                  icon: Icons.hourglass_bottom_rounded,
+                  label: 'Untouched >24h',
+                  value: '${slaAlerts['untouchedNewOver24h'] ?? 0}',
+                  color: ((slaAlerts['untouchedNewOver24h'] ?? 0) as num) > 0
+                      ? Colors.red
+                      : Colors.green,
+                ),
+                _buildReportingPill(
+                  icon: Icons.pause_circle_outline_rounded,
+                  label: 'Stalled >48h',
+                  value: '${slaAlerts['stalledLeadsOver48h'] ?? 0}',
+                  color: ((slaAlerts['stalledLeadsOver48h'] ?? 0) as num) > 0
+                      ? Colors.orange.shade800
+                      : Colors.green,
+                ),
+                _buildReportingPill(
+                  icon: Icons.event_available_outlined,
+                  label: 'Follow-ups Due',
+                  value:
+                      '${slaAlerts['dueFollowUpsToday'] ?? 0} today (${slaAlerts['overdueFollowUps'] ?? 0} overdue)',
+                  color: ((slaAlerts['overdueFollowUps'] ?? 0) as num) > 0
+                      ? Colors.redAccent
+                      : Colors.indigo,
+                ),
+                _buildReportingPill(
+                  icon: Icons.storefront_outlined,
+                  label: 'Dormant Dealers 30d+',
+                  value: '${slaAlerts['dormantDealers30d'] ?? 0}',
+                  color: ((slaAlerts['dormantDealers30d'] ?? 0) as num) > 0
+                      ? Colors.deepOrange
+                      : Colors.teal,
+                ),
+              ],
+            ),
+          ],
+          if (funnelCounts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  dense: true,
+                  leading: const Icon(
+                    Icons.filter_alt_outlined,
+                    size: 18,
+                    color: AppTheme.primaryColor,
+                  ),
+                  title: Text(
+                    'Lifecycle Funnel & Conversion Velocity',
+                    style: GoogleFonts.outfit(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final st in const [
+                            'New',
+                            'Contacted',
+                            'Interested',
+                            'KYC submitted',
+                            'KYC verified',
+                            'First order',
+                            'Repeat order',
+                            'Disqualified',
+                          ])
+                            _buildReportingPill(
+                              icon: Icons.flag_outlined,
+                              label: st,
+                              value: '${funnelCounts[st] ?? 0}',
+                              color: st == 'Disqualified'
+                                  ? Colors.red.shade400
+                                  : (st == 'KYC verified' ||
+                                          st == 'First order' ||
+                                          st == 'Repeat order')
+                                      ? AppTheme.success
+                                      : Colors.blueGrey,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (velocity.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            _buildReportingPill(
+                              icon: Icons.speed_rounded,
+                              label: 'Avg 1st Response',
+                              value: velocity['avgFirstResponseHours'] != null
+                                  ? '${velocity['avgFirstResponseHours']}h'
+                                  : 'N/A',
+                              color: Colors.blue,
+                            ),
+                            _buildReportingPill(
+                              icon: Icons.verified_outlined,
+                              label: 'Lead → Dealer',
+                              value: velocity['avgLeadToDealerDays'] != null
+                                  ? '${velocity['avgLeadToDealerDays']}d'
+                                  : 'N/A',
+                              color: Colors.teal,
+                            ),
+                            _buildReportingPill(
+                              icon: Icons.shopping_cart_checkout_rounded,
+                              label: 'KYC → 1st Order',
+                              value: velocity['avgActivationDays'] != null
+                                  ? '${velocity['avgActivationDays']}d'
+                                  : 'N/A',
+                              color: Colors.purple,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (!isSales && agentBreakdown.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
