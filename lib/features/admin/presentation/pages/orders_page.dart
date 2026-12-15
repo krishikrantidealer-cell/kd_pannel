@@ -535,6 +535,19 @@ class _OrdersPageState extends State<OrdersPage> {
 
     // Dynamic counts from filtered orders (which are already agent-filtered if sales)
     final int totalOrders = filteredOrders.length;
+    final bool isCancelledSelected =
+        state.selectedOrderStatus.toLowerCase() == 'cancelled';
+    final List<OrderModel> revenueOrders = isCancelledSelected
+        ? filteredOrders
+        : filteredOrders
+            .where((o) => o.orderStatus.toLowerCase() != 'cancelled')
+            .toList();
+    final double totalRevenue = revenueOrders.fold<double>(
+      0.0,
+      (sum, o) => sum + o.totalAmount,
+    );
+    final double avgOrderValue =
+        revenueOrders.isNotEmpty ? totalRevenue / revenueOrders.length : 0.0;
     final int processingOrders = filteredOrders
         .where((o) => o.orderStatus.toLowerCase() == 'processing')
         .length;
@@ -565,13 +578,15 @@ class _OrdersPageState extends State<OrdersPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double spacing = isDesktop ? 16.0 : 12.0;
-        int columns = 4;
+        int columns = 5;
         if (constraints.maxWidth < 600) {
           columns = 1;
         } else if (constraints.maxWidth < 950) {
           columns = 2;
+        } else if (constraints.maxWidth < 1200) {
+          columns = 3;
         } else {
-          columns = 4;
+          columns = 5;
         }
         final double width =
             (constraints.maxWidth - (spacing * (columns - 1))) / columns;
@@ -580,6 +595,32 @@ class _OrdersPageState extends State<OrdersPage> {
           spacing: spacing,
           runSpacing: spacing,
           children: [
+            // 0. Total Revenue Card (dynamically reflects all active filters)
+            AdvancedStatCardWidget(
+              width: width,
+              title: isCancelledSelected ? 'Cancelled Value' : 'Total Revenue',
+              value: _formatCurrencyCompact(totalRevenue),
+              color: const Color(0xFF059669),
+              trendLabel:
+                  '${revenueOrders.length} orders • Avg ${_formatCurrencyCompact(avgOrderValue)}',
+              trendIcon: Icons.currency_rupee_rounded,
+              visualWidget: SizedBox(
+                width: 50,
+                height: 24,
+                child: CustomPaint(
+                  painter: SparklinePainter([
+                    2,
+                    4,
+                    3,
+                    7,
+                    6,
+                    9,
+                    totalRevenue > 0 ? 10 : 0,
+                  ], const Color(0xFF059669)),
+                ),
+              ),
+            ),
+
             // 1. Total Orders Card
             AdvancedStatCardWidget(
               width: width,
@@ -705,6 +746,19 @@ class _OrdersPageState extends State<OrdersPage> {
         );
       },
     );
+  }
+
+  String _formatCurrencyCompact(double amount) {
+    if (amount >= 10000000) {
+      return '₹${(amount / 10000000).toStringAsFixed(2)}Cr';
+    }
+    if (amount >= 100000) {
+      return '₹${(amount / 100000).toStringAsFixed(2)}L';
+    }
+    if (amount >= 1000) {
+      return '₹${(amount / 1000).toStringAsFixed(1)}K';
+    }
+    return '₹${amount.toStringAsFixed(0)}';
   }
 
   Widget _buildSearchField(double? width) {
