@@ -977,13 +977,26 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
     bool hideStaffEvents,
     int salesEventsCount,
   ) {
+    final customerEvents =
+        sortedEvents.where((e) => !_isSalesActorEvent(e)).toList();
+
     int appOpens = 0;
     int browseCount = 0;
     int cartCheckoutCount = 0;
+    final Set<String> distinctSessions = {};
+    final Set<String> distinctDays = {};
 
-    for (final e in sortedEvents) {
+    for (final e in customerEvents) {
       final type = (e['eventType'] ?? e['event'] ?? '').toString().toLowerCase();
-      if (type == 'app_launch' || type == 'login_success') {
+      final sid = (e['sessionId'] ?? '').toString().trim();
+      if (sid.isNotEmpty) distinctSessions.add(sid);
+      final ts = e['timestamp']?.toString() ?? '';
+      if (ts.length >= 10) distinctDays.add(ts.substring(0, 10));
+
+      if (type == 'app_launch' ||
+          type == 'login_success' ||
+          type == 'registration_complete' ||
+          type == 'deep_link_open') {
         appOpens++;
       } else if (type == 'product_view' ||
           type == 'category_view' ||
@@ -999,8 +1012,13 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
       }
     }
 
-    final latestTs = sortedEvents.first['timestamp']?.toString() ?? '';
-    final lastActiveText = latestTs.isNotEmpty ? _formatTime(latestTs) : '-';
+    final int sessionCount = distinctSessions.isNotEmpty
+        ? distinctSessions.length
+        : (appOpens > 0 ? appOpens : distinctDays.length);
+    final latestTs = customerEvents.isNotEmpty
+        ? (customerEvents.first['timestamp']?.toString() ?? '')
+        : '';
+    final lastActiveText = latestTs.isNotEmpty ? _formatTime(latestTs) : 'No App Activity';
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1015,14 +1033,14 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
         children: [
           _buildSummaryChip(
             icon: Icons.access_time_rounded,
-            label: 'Last Active',
+            label: 'Customer Last Active',
             value: lastActiveText,
             color: const Color(0xFF16A34A),
           ),
           _buildSummaryChip(
             icon: Icons.launch_rounded,
-            label: 'App Opens',
-            value: '$appOpens',
+            label: 'App Sessions',
+            value: '$sessionCount',
             color: const Color(0xFF2563EB),
           ),
           _buildSummaryChip(
