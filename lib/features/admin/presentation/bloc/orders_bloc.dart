@@ -54,20 +54,39 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     try {
       String queryParams = '';
       if (state.selectedRange != null && state.selectedRange!.startDate != null) {
-        final start = state.selectedRange!.startDate!.toUtc().toIso8601String();
-        final end = (state.selectedRange!.endDate ?? state.selectedRange!.startDate!).toUtc().toIso8601String();
+        final s = state.selectedRange!.startDate!;
+        final e = state.selectedRange!.endDate ?? s;
+        final start = DateTime(s.year, s.month, s.day, 0, 0, 0).toUtc().toIso8601String();
+        final end = DateTime(e.year, e.month, e.day, 23, 59, 59, 999).toUtc().toIso8601String();
         queryParams = '?startDate=$start&endDate=$end';
       } else if (state.selectedTimeframe != 'All Time') {
         final now = DateTime.now();
         DateTime? startDate;
+        DateTime? endDate;
         switch (state.selectedTimeframe) {
-          case 'Today': startDate = DateTime(now.year, now.month, now.day); break;
-          case 'Last 1 Week': startDate = now.subtract(const Duration(days: 7)); break;
-          case 'Last 1 Month': startDate = DateTime(now.year, now.month - 1, now.day); break;
-          case 'Last 3 Months': startDate = DateTime(now.year, now.month - 3, now.day); break;
+          case 'Today':
+            startDate = DateTime(now.year, now.month, now.day, 0, 0, 0);
+            endDate = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+            break;
+          case 'Yesterday':
+            startDate = DateTime(now.year, now.month, now.day - 1, 0, 0, 0);
+            endDate = DateTime(now.year, now.month, now.day - 1, 23, 59, 59, 999);
+            break;
+          case 'Last 1 Week':
+            startDate = now.subtract(const Duration(days: 7));
+            break;
+          case 'Last 1 Month':
+            startDate = DateTime(now.year, now.month - 1, now.day);
+            break;
+          case 'Last 3 Months':
+            startDate = DateTime(now.year, now.month - 3, now.day);
+            break;
         }
         if (startDate != null) {
           queryParams = '?startDate=${startDate.toUtc().toIso8601String()}';
+          if (endDate != null) {
+            queryParams += '&endDate=${endDate.toUtc().toIso8601String()}';
+          }
         }
       }
 

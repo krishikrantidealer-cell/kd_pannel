@@ -794,6 +794,7 @@ class _OrdersPageState extends State<OrdersPage> {
     final List<String> timeframeOptions = [
       'All Time',
       'Today',
+      'Yesterday',
       'Last 1 Week',
       'Last 1 Month',
       'Last 3 Months',
@@ -1016,10 +1017,13 @@ class _OrdersPageState extends State<OrdersPage> {
   }
 
   String _getRangeDisplay(PickerDateRange? selectedRange, String selectedTimeframe) {
-    if (selectedRange != null && selectedRange.startDate != null && selectedRange.endDate != null) {
+    if (selectedRange != null && selectedRange.startDate != null) {
       final start = selectedRange.startDate!;
-      final end = selectedRange.endDate!;
+      final end = selectedRange.endDate ?? start;
       final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (start.year == end.year && start.month == end.month && start.day == end.day) {
+        return '${start.day} ${months[start.month - 1]}';
+      }
       return '${start.day} ${months[start.month - 1]} - ${end.day} ${months[end.month - 1]}';
     }
     return selectedTimeframe;
@@ -1046,10 +1050,14 @@ class _OrdersPageState extends State<OrdersPage> {
             endRangeSelectionColor: AppTheme.primaryColor,
             initialSelectedRange: initialRange,
             onSubmit: (Object? val) {
-              if (val is PickerDateRange && val.startDate != null && val.endDate != null) {
+              if (val is PickerDateRange && val.startDate != null) {
+                final normalized = PickerDateRange(
+                  val.startDate,
+                  val.endDate ?? val.startDate,
+                );
                 context.read<OrdersBloc>().add(
                   UpdateOrdersFilterEvent(
-                    selectedRange: val,
+                    selectedRange: normalized,
                     selectedTimeframe: '',
                     currentPage: 1,
                   ),
