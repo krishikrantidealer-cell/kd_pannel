@@ -34,6 +34,14 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
   final Set<int> _expandedIndices = {};
   String _selectedCategory = 'all';
   String _selectedActorScope = 'all'; // 'all', 'user', 'sales'
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(UserActivityAuditTab oldWidget) {
@@ -43,6 +51,8 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
       _expandedIndices.clear();
       _selectedCategory = 'all';
       _selectedActorScope = 'all';
+      _searchQuery = '';
+      _searchController.clear();
     }
   }
 
@@ -962,6 +972,122 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
     );
   }
 
+  Widget _buildTelemetrySummaryStrip(
+    List<Map<String, dynamic>> sortedEvents,
+    bool hideStaffEvents,
+    int salesEventsCount,
+  ) {
+    int appOpens = 0;
+    int browseCount = 0;
+    int cartCheckoutCount = 0;
+
+    for (final e in sortedEvents) {
+      final type = (e['eventType'] ?? e['event'] ?? '').toString().toLowerCase();
+      if (type == 'app_launch' || type == 'login_success') {
+        appOpens++;
+      } else if (type == 'product_view' ||
+          type == 'category_view' ||
+          type == 'product_search') {
+        browseCount++;
+      } else if (type == 'add_to_cart' ||
+          type == 'checkout_started' ||
+          type == 'payment_initiated' ||
+          type == 'payment_success' ||
+          type == 'payment_failed' ||
+          type == 'abandoned_checkout') {
+        cartCheckoutCount++;
+      }
+    }
+
+    final latestTs = sortedEvents.first['timestamp']?.toString() ?? '';
+    final lastActiveText = latestTs.isNotEmpty ? _formatTime(latestTs) : '-';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          _buildSummaryChip(
+            icon: Icons.access_time_rounded,
+            label: 'Last Active',
+            value: lastActiveText,
+            color: const Color(0xFF16A34A),
+          ),
+          _buildSummaryChip(
+            icon: Icons.launch_rounded,
+            label: 'App Opens',
+            value: '$appOpens',
+            color: const Color(0xFF2563EB),
+          ),
+          _buildSummaryChip(
+            icon: Icons.visibility_outlined,
+            label: 'Products/Search',
+            value: '$browseCount',
+            color: const Color(0xFF0891B2),
+          ),
+          _buildSummaryChip(
+            icon: Icons.shopping_cart_outlined,
+            label: 'Cart & Pay',
+            value: '$cartCheckoutCount',
+            color: const Color(0xFF9333EA),
+          ),
+          if (!hideStaffEvents)
+            _buildSummaryChip(
+              icon: Icons.support_agent_rounded,
+              label: 'Staff Actions',
+              value: '$salesEventsCount',
+              color: const Color(0xFFD97706),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryChip({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ',
+            style: GoogleFonts.outfit(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+          Text(
+            value,
+            style: GoogleFonts.outfit(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
@@ -1000,7 +1126,22 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
       if (_selectedActorScope == 'sales' && !isSalesEvent) return false;
 
       // 2. Category filter
-      return _matchesCategory(type, _selectedCategory, isSalesEvent);
+      if (!_matchesCategory(type, _selectedCategory, isSalesEvent)) {
+        return false;
+      }
+
+      // 3. Search filter
+      if (_searchQuery.isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        final payloadStr = (e['payload'] ?? '').toString().toLowerCase();
+        final detailsStr = (e['details'] ?? '').toString().toLowerCase();
+        final performedByStr = (e['performedBy'] ?? '').toString().toLowerCase();
+        return type.toLowerCase().contains(q) ||
+            payloadStr.contains(q) ||
+            detailsStr.contains(q) ||
+            performedByStr.contains(q);
+      }
+      return true;
     }).toList();
 
     final totalEvents = filteredEvents.length;
@@ -1075,12 +1216,53 @@ class _UserActivityAuditTabState extends State<UserActivityAuditTab> {
             ],
           ),
           const SizedBox(height: 16),
+          if (sortedEvents.isNotEmpty) ...[
+            _buildTelemetrySummaryStrip(sortedEvents, hideStaffEvents, salesEventsCount),
+            const SizedBox(height: 14),
+          ],
           _buildActorScopeSelector(
             allEventsCount,
             userEventsCount,
             salesEventsCount,
           ),
           _buildFilterTabs(),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _searchController,
+            onChanged: (val) {
+              setState(() {
+                _searchQuery = val.trim();
+                currentPage = 1;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Search activities (product, order ID, coupon, agent, event...)',
+              hintStyle: GoogleFonts.outfit(fontSize: 12, color: Colors.grey.shade500),
+              prefixIcon: const Icon(Icons.search_rounded, size: 18),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded, size: 16),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          currentPage = 1;
+                        });
+                      },
+                    )
+                  : null,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           if (widget.isLoading)
             const Padding(
