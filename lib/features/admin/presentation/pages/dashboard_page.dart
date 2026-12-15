@@ -318,8 +318,20 @@ class _DashboardPageState extends State<DashboardPage> {
   /// Refreshes all stat card data based on the active filter period.
   /// Called on initState and whenever the dropdown or date range changes.
   void _refreshData() {
-    // Refresh Blocs to keep tables in sync with global filters
-    context.read<OrdersBloc>().add(const FetchOrdersEvent());
+    // Ensure Dashboard loads all-time orders when its period is Total/unfiltered
+    final ordersBloc = context.read<OrdersBloc>();
+    if (ordersBloc.state.selectedTimeframe != 'All Time' ||
+        ordersBloc.state.selectedRange != null) {
+      ordersBloc.add(
+        const UpdateOrdersFilterEvent(
+          selectedTimeframe: 'All Time',
+          resetRange: true,
+          currentPage: 1,
+        ),
+      );
+    } else {
+      ordersBloc.add(const FetchOrdersEvent());
+    }
     context.read<DealersBloc>().add(const FetchDealersDataEvent());
     context.read<LeadsBloc>().add(const FetchLeadsDataEvent());
 
