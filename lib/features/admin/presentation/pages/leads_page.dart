@@ -2674,7 +2674,9 @@ class _LeadsTableState extends State<_LeadsTable> {
             ),
           Row(
             children: [
-              if (AuthService().isAdmin)
+              if (AuthService().isAdmin ||
+                  (AuthService().hasLeadPermission('reassign') &&
+                      AuthService().hasLeadPermission('viewUnassigned')))
                 SizedBox(
                   width: 40,
                   child: Center(
@@ -2943,7 +2945,9 @@ class _LeadRowState extends State<_LeadRow> {
             ),
             child: Row(
               children: [
-                if (AuthService().isAdmin)
+                if (AuthService().isAdmin ||
+                    (AuthService().hasLeadPermission('reassign') &&
+                        AuthService().hasLeadPermission('viewUnassigned')))
                   SizedBox(
                     width: 40,
                     child: Center(

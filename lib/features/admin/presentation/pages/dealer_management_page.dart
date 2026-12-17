@@ -2950,7 +2950,9 @@ class _DealerTableState extends State<_DealerTable> {
             ),
           Row(
             children: [
-              if (AuthService().isAdmin)
+              if (AuthService().isAdmin ||
+                  (AuthService().hasDealerPermission('reassign') &&
+                      AuthService().hasDealerPermission('viewUnassigned')))
                 SizedBox(
                   width: 40,
                   child: Center(
@@ -3242,7 +3244,9 @@ class _DealerRowState extends State<_DealerRow> {
             ),
             child: Row(
               children: [
-                if (AuthService().isAdmin)
+                if (AuthService().isAdmin ||
+                    (AuthService().hasDealerPermission('reassign') &&
+                        AuthService().hasDealerPermission('viewUnassigned')))
                   SizedBox(
                     width: 40,
                     child: Center(
