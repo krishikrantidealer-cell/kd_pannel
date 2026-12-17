@@ -3525,8 +3525,15 @@ class _LeadRowState extends State<_LeadRow> {
     String? nextFollowUpAt,
     double flex = 1.0,
   }) {
+    final isDisqualifiedStage = stage.trim().toLowerCase() == 'disqualified';
+    final effectiveStatus = (isDisqualifiedStage &&
+            (status.trim().isEmpty ||
+                status.trim().toLowerCase() == 'prospect' ||
+                status.trim().toLowerCase() == 'new'))
+        ? 'disqualified'
+        : status;
     Color color = Colors.grey;
-    switch (status.toLowerCase()) {
+    switch (effectiveStatus.toLowerCase()) {
       case 'kyc pending':
         color = const Color(0xFFF59E0B); // Amber
         break;
@@ -3546,6 +3553,7 @@ class _LeadRowState extends State<_LeadRow> {
         color = const Color(0xFF8B5CF6); // Violet
         break;
       case 'lost':
+      case 'disqualified':
         color = const Color(0xFFEF4444); // Red
         break;
       case 'intrested':
@@ -3592,7 +3600,7 @@ class _LeadRowState extends State<_LeadRow> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      _formatStatusName(status),
+                      _formatStatusName(effectiveStatus),
                       style: GoogleFonts.outfit(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
