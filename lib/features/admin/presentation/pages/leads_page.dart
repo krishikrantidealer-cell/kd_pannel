@@ -3617,18 +3617,6 @@ class _LeadRowState extends State<_LeadRow> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
-              if (_formatRelativeShort(lastActivityAt).isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  'Touched ${_formatRelativeShort(lastActivityAt)}',
-                  style: GoogleFonts.outfit(
-                    fontSize: 9.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
               if (_followUpBadgeText(nextFollowUpAt) != null) ...[
                 const SizedBox(height: 3),
                 Container(
