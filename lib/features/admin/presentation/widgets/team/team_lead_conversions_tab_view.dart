@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:syncfusion_flutter_datepicker/datepicker.dart';
 import 'package:kd_pannel/app_theme.dart';
 import 'package:kd_pannel/core/utils/currency_utils.dart';
 import 'package:kd_pannel/features/admin/presentation/bloc/dealers_bloc.dart';
@@ -33,6 +34,14 @@ class _TeamLeadConversionsTabViewState
   DateTimeRange? _conversionDateRange;
   int _sortColumnIndex = 1; // Default sort: Revenue descending
   bool _sortAscending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _conversionDateRange = DateTimeRange(start: today, end: today);
+  }
 
   @override
   void dispose() {
@@ -93,6 +102,7 @@ class _TeamLeadConversionsTabViewState
     if (_conversionDateRange != null) {
       final now = DateTime.now();
       final todayStart = DateTime(now.year, now.month, now.day);
+      final yesterdayStart = todayStart.subtract(const Duration(days: 1));
       final start = DateTime(
         _conversionDateRange!.start.year,
         _conversionDateRange!.start.month,
@@ -107,6 +117,8 @@ class _TeamLeadConversionsTabViewState
 
       if (start == todayStart && end == todayStart) {
         selectedPreset = 'Today';
+      } else if (start == yesterdayStart && end == yesterdayStart) {
+        selectedPreset = 'Yesterday';
       } else if (end == todayStart && (diffDays == 6 || diffDays == 7)) {
         selectedPreset = 'Last 7 Days';
       } else if (end == todayStart &&
@@ -167,6 +179,18 @@ class _TeamLeadConversionsTabViewState
                   },
                 ),
                 _buildDateFilterPill(
+                  'Yesterday',
+                  selectedPreset == 'Yesterday',
+                  () {
+                    final now = DateTime.now();
+                    final y = DateTime(now.year, now.month, now.day)
+                        .subtract(const Duration(days: 1));
+                    setState(
+                      () => _conversionDateRange = DateTimeRange(start: y, end: y),
+                    );
+                  },
+                ),
+                _buildDateFilterPill(
                   'Last 7 Days',
                   selectedPreset == 'Last 7 Days',
                   () {
@@ -202,25 +226,72 @@ class _TeamLeadConversionsTabViewState
                 ),
                 _buildDateFilterPill(
                   _conversionDateRange != null && selectedPreset == 'Custom'
-                      ? '${_conversionDateRange!.start.day}/${_conversionDateRange!.start.month} - ${_conversionDateRange!.end.day}/${_conversionDateRange!.end.month}'
+                      ? (_conversionDateRange!.start.year ==
+                                  _conversionDateRange!.end.year &&
+                              _conversionDateRange!.start.month ==
+                                  _conversionDateRange!.end.month &&
+                              _conversionDateRange!.start.day ==
+                                  _conversionDateRange!.end.day
+                          ? '${_conversionDateRange!.start.day}/${_conversionDateRange!.start.month}'
+                          : '${_conversionDateRange!.start.day}/${_conversionDateRange!.start.month} - ${_conversionDateRange!.end.day}/${_conversionDateRange!.end.month}')
                       : 'Custom Range 📅',
                   selectedPreset == 'Custom',
-                  () async {
-                    final picked = await showDateRangePicker(
+                  () {
+                    showDialog(
                       context: context,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                      initialDateRange: _conversionDateRange ??
-                          DateTimeRange(
-                            start: DateTime.now().subtract(
-                              const Duration(days: 29),
-                            ),
-                            end: DateTime.now(),
+                      builder: (dialogCtx) => AlertDialog(
+                        backgroundColor: Colors.white,
+                        surfaceTintColor: Colors.white,
+                        content: SizedBox(
+                          height: 400,
+                          width: 350,
+                          child: SfDateRangePicker(
+                            backgroundColor: Colors.white,
+                            selectionMode: DateRangePickerSelectionMode.range,
+                            showActionButtons: true,
+                            confirmText: 'Apply',
+                            cancelText: 'Cancel',
+                            selectionShape:
+                                DateRangePickerSelectionShape.rectangle,
+                            rangeSelectionColor:
+                                AppTheme.primaryColor.withValues(alpha: 0.12),
+                            startRangeSelectionColor: AppTheme.primaryColor,
+                            endRangeSelectionColor: AppTheme.primaryColor,
+                            minDate: DateTime(2020),
+                            maxDate:
+                                DateTime.now().add(const Duration(days: 365)),
+                            initialSelectedRange: _conversionDateRange != null
+                                ? PickerDateRange(
+                                    _conversionDateRange!.start,
+                                    _conversionDateRange!.end,
+                                  )
+                                : null,
+                            onSubmit: (Object? val) {
+                              if (val is PickerDateRange &&
+                                  val.startDate != null) {
+                                final s = DateTime(
+                                  val.startDate!.year,
+                                  val.startDate!.month,
+                                  val.startDate!.day,
+                                );
+                                final rawEnd = val.endDate ?? val.startDate!;
+                                final e = DateTime(
+                                  rawEnd.year,
+                                  rawEnd.month,
+                                  rawEnd.day,
+                                );
+                                setState(() {
+                                  _conversionDateRange =
+                                      DateTimeRange(start: s, end: e);
+                                });
+                                Navigator.pop(dialogCtx);
+                              }
+                            },
+                            onCancel: () => Navigator.pop(dialogCtx),
                           ),
+                        ),
+                      ),
                     );
-                    if (picked != null) {
-                      setState(() => _conversionDateRange = picked);
-                    }
                   },
                 ),
               ],
