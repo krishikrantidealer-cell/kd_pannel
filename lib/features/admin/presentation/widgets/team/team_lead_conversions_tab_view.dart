@@ -907,10 +907,7 @@ class _TeamLeadConversionsTabViewState
       final fullName =
           '${u['firstName'] ?? ''} ${u['lastName'] ?? ''}'.trim().toLowerCase();
       final email = (u['email'] ?? '').toString().trim().toLowerCase();
-      if (fullName == 'eram istiyaque' ||
-          fullName == 'ram charan' ||
-          email == 'sales6.essential@gmail.com' ||
-          email == 'agronomistebs@gmail.com') {
+      if (fullName == 'ram charan' || email == 'agronomistebs@gmail.com') {
         return false;
       }
       return true;
@@ -930,7 +927,22 @@ class _TeamLeadConversionsTabViewState
       return name.contains(query) ||
           email.contains(query) ||
           phone.contains(query);
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final aIsEram =
+            '${a['firstName'] ?? ''} ${a['lastName'] ?? ''}'.trim().toLowerCase() ==
+                    'eram istiyaque' ||
+                (a['email'] ?? '').toString().trim().toLowerCase() ==
+                    'sales6.essential@gmail.com';
+        final bIsEram =
+            '${b['firstName'] ?? ''} ${b['lastName'] ?? ''}'.trim().toLowerCase() ==
+                    'eram istiyaque' ||
+                (b['email'] ?? '').toString().trim().toLowerCase() ==
+                    'sales6.essential@gmail.com';
+        if (aIsEram && !bIsEram) return 1;
+        if (!aIsEram && bIsEram) return -1;
+        return 0;
+      });
 
     final Map<String, List<Map<String, dynamic>>> allConvertedDealersMap = {};
     final Map<String, List<Map<String, dynamic>>> timeframeConvertedDealersMap =
@@ -1539,6 +1551,13 @@ class _TeamLeadConversionsTabViewState
     }).toList();
 
     rowsData.sort((a, b) {
+      final aIsEram = (a['name'] as String).trim().toLowerCase() == 'eram istiyaque' ||
+          (a['email'] as String).trim().toLowerCase() == 'sales6.essential@gmail.com';
+      final bIsEram = (b['name'] as String).trim().toLowerCase() == 'eram istiyaque' ||
+          (b['email'] as String).trim().toLowerCase() == 'sales6.essential@gmail.com';
+      if (aIsEram && !bIsEram) return 1;
+      if (!aIsEram && bIsEram) return -1;
+
       int cmp = 0;
       switch (_sortColumnIndex) {
         case 0:
