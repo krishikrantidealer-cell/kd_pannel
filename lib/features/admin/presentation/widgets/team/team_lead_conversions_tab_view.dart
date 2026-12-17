@@ -1576,22 +1576,35 @@ class _TeamLeadConversionsTabViewState
     }
 
     final headerStyle = GoogleFonts.outfit(
-      fontSize: 12,
+      fontSize: 11,
       fontWeight: FontWeight.w700,
-      color: AppTheme.textSecondary,
+      letterSpacing: 0.4,
+      color: const Color(0xFF64748B),
     );
+
+    final double sumSales = rowsData.fold(0.0, (s, r) => s + (r['salesAmount'] as double));
+    final int sumOrders = rowsData.fold(0, (s, r) => s + (r['ordersCount'] as int));
+    final double totalAvgOrder = sumOrders > 0 ? sumSales / sumOrders : 0.0;
+    final int sumConverted = rowsData.fold(0, (s, r) => s + (r['convertedCount'] as int));
+    final int sumAllConverted = rowsData.fold(0, (s, r) => s + (r['allConvertedCount'] as int));
+    final int sumActive = rowsData.fold(0, (s, r) => s + (r['activeLeadsCount'] as int));
+    final int sumDeleted = rowsData.fold(0, (s, r) => s + (r['deletedLeadsCount'] as int));
+    final int sumWithOrders = rowsData.fold(0, (s, r) => s + (r['dealersWithOrdersCount'] as int));
+    final int totalAssignedAll = sumConverted + sumActive + sumDeleted;
+    final double teamConvPct = totalAssignedAll > 0 ? (sumConverted / totalAssignedAll) * 100 : 0.0;
+    final double teamActPct = sumAllConverted > 0 ? (sumWithOrders / sumAllConverted) * 100 : 0.0;
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderColor),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -1606,171 +1619,310 @@ class _TeamLeadConversionsTabViewState
                 sortColumnIndex: _sortColumnIndex,
                 sortAscending: _sortAscending,
                 headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                headingRowHeight: 44,
-                dataRowMinHeight: 56,
-                dataRowMaxHeight: 64,
-                horizontalMargin: 16,
-                columnSpacing: 20,
+                dividerThickness: 0.6,
+                headingRowHeight: 40,
+                dataRowMinHeight: 48,
+                dataRowMaxHeight: 52,
+                horizontalMargin: 14,
+                columnSpacing: 16,
                 showCheckboxColumn: false,
                 columns: [
-                  DataColumn(label: Text('Sales Agent', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Sales Revenue', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Orders', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Avg Order', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Converted', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Conv. %', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Active Leads', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Deleted', style: headerStyle), onSort: onSort),
-                  DataColumn(numeric: true, label: Text('Activation', style: headerStyle), onSort: onSort),
-                  DataColumn(label: Text('Action', style: headerStyle)),
+                  DataColumn(label: Text('SALES AGENT', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('REVENUE', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('ORDERS', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('AVG ORDER', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('CONVERTED', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('CONV. %', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('ACTIVE LEADS', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('DELETED', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('ACTIVATION', style: headerStyle), onSort: onSort),
+                  DataColumn(label: Text('', style: headerStyle)),
                 ],
-                rows: rowsData.map((r) {
-                  final name = r['name'] as String;
-                  final email = r['email'] as String;
-                  final phone = r['phone'] as String;
-                  final salesAmount = r['salesAmount'] as double;
-                  final ordersCount = r['ordersCount'] as int;
-                  final avgOrder = r['avgOrder'] as double;
-                  final convertedCount = r['convertedCount'] as int;
-                  final allConvertedCount = r['allConvertedCount'] as int;
-                  final conversionRate = r['conversionRate'] as double;
-                  final activeLeadsCount = r['activeLeadsCount'] as int;
-                  final deletedLeadsCount = r['deletedLeadsCount'] as int;
-                  final dealersWithOrdersCount = r['dealersWithOrdersCount'] as int;
-                  final activationRate = r['activationRate'] as double;
+                rows: [
+                  ...List.generate(rowsData.length, (idx) {
+                    final r = rowsData[idx];
+                    final name = r['name'] as String;
+                    final email = r['email'] as String;
+                    final phone = r['phone'] as String;
+                    final salesAmount = r['salesAmount'] as double;
+                    final ordersCount = r['ordersCount'] as int;
+                    final avgOrder = r['avgOrder'] as double;
+                    final convertedCount = r['convertedCount'] as int;
+                    final allConvertedCount = r['allConvertedCount'] as int;
+                    final conversionRate = r['conversionRate'] as double;
+                    final activeLeadsCount = r['activeLeadsCount'] as int;
+                    final deletedLeadsCount = r['deletedLeadsCount'] as int;
+                    final dealersWithOrdersCount = r['dealersWithOrdersCount'] as int;
+                    final activationRate = r['activationRate'] as double;
 
-                  final convColor = conversionRate >= 35
-                      ? const Color(0xFF059669)
-                      : (conversionRate >= 15 ? const Color(0xFFD97706) : const Color(0xFF64748B));
+                    final convColor = conversionRate >= 35
+                        ? const Color(0xFF059669)
+                        : (conversionRate >= 15 ? const Color(0xFFD97706) : const Color(0xFF64748B));
+                    final actColor = activationRate >= 50
+                        ? const Color(0xFF7C3AED)
+                        : (activationRate >= 25 ? const Color(0xFF8B5CF6) : const Color(0xFF94A3B8));
 
-                  void openModal() {
-                    _showAgentBreakdownModal(
-                      context,
-                      agent: r['agent'] as Map<String, dynamic>,
-                      name: name,
-                      convertedDealers: r['sortedDealers'] as List<Map<String, dynamic>>,
-                      activeLeads: r['activeLeads'] as List<Map<String, dynamic>>,
-                      deletedLeads: r['deletedLeads'] as List<Map<String, dynamic>>,
-                      agentOrders: r['agentOrders'] as List<Map<String, dynamic>>,
-                      dealerSalesAmountMap: dealerSalesAmountMap,
-                      dealerOrdersCountMap: dealerOrdersCountMap,
-                      totalSalesAmount: salesAmount,
-                      conversionRate: conversionRate,
-                      dealersWithOrdersCount: dealersWithOrdersCount,
-                      totalDealerOrders: ordersCount,
-                      isTimeframeFiltered: isFiltered,
-                      timeframeConversionsCount: r['timeframeCount'] as int,
-                    );
-                  }
+                    void openModal() {
+                      _showAgentBreakdownModal(
+                        context,
+                        agent: r['agent'] as Map<String, dynamic>,
+                        name: name,
+                        convertedDealers: r['sortedDealers'] as List<Map<String, dynamic>>,
+                        activeLeads: r['activeLeads'] as List<Map<String, dynamic>>,
+                        deletedLeads: r['deletedLeads'] as List<Map<String, dynamic>>,
+                        agentOrders: r['agentOrders'] as List<Map<String, dynamic>>,
+                        dealerSalesAmountMap: dealerSalesAmountMap,
+                        dealerOrdersCountMap: dealerOrdersCountMap,
+                        totalSalesAmount: salesAmount,
+                        conversionRate: conversionRate,
+                        dealersWithOrdersCount: dealersWithOrdersCount,
+                        totalDealerOrders: ordersCount,
+                        isTimeframeFiltered: isFiltered,
+                        timeframeConversionsCount: r['timeframeCount'] as int,
+                      );
+                    }
 
-                  return DataRow(
-                    onSelectChanged: (_) => openModal(),
-                    cells: [
-                      DataCell(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              radius: 15,
-                              backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-                              child: Text(
-                                name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.primaryColor,
+                    final bool isTop3 = !_sortAscending && _sortColumnIndex == 1 && idx < 3 && salesAmount > 0;
+                    final Color rankBg = idx == 0
+                        ? const Color(0xFFFEF3C7)
+                        : (idx == 1 ? const Color(0xFFF1F5F9) : const Color(0xFFFFEDD5));
+                    final Color rankFg = idx == 0
+                        ? const Color(0xFFB45309)
+                        : (idx == 1 ? const Color(0xFF475569) : const Color(0xFFC2410C));
+
+                    return DataRow(
+                      color: idx.isOdd
+                          ? WidgetStateProperty.all(const Color(0xFFFAFCFF))
+                          : null,
+                      onSelectChanged: (_) => openModal(),
+                      cells: [
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 22,
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isTop3 ? rankBg : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  [if (email.isNotEmpty) email, if (phone.isNotEmpty) phone].join(' • '),
+                                child: Text(
+                                  '${idx + 1}',
                                   style: GoogleFonts.outfit(
                                     fontSize: 11,
-                                    color: AppTheme.textSecondary,
+                                    fontWeight: isTop3 ? FontWeight.w800 : FontWeight.w500,
+                                    color: isTop3 ? rankFg : const Color(0xFF94A3B8),
                                   ),
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 6),
+                              CircleAvatar(
+                                radius: 13,
+                                backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
+                                child: Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryColor,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    phone.isNotEmpty ? phone : email,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 10.5,
+                                      color: const Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        DataCell(Text(
+                          CurrencyUtils.formatInr(salesAmount),
+                          style: GoogleFonts.outfit(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: salesAmount > 0 ? const Color(0xFF065F46) : const Color(0xFF94A3B8),
+                          ),
+                        )),
+                        DataCell(Text(
+                          '$ordersCount',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: ordersCount > 0 ? AppTheme.textPrimary : const Color(0xFF94A3B8),
+                          ),
+                        )),
+                        DataCell(Text(
+                          CurrencyUtils.formatInr(avgOrder),
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            color: const Color(0xFF64748B),
+                          ),
+                        )),
+                        DataCell(Text(
+                          '$convertedCount',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: convertedCount > 0 ? const Color(0xFF0284C7) : const Color(0xFF94A3B8),
+                          ),
+                        )),
+                        DataCell(
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: convColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                          ],
-                        ),
-                      ),
-                      DataCell(Text(
-                        CurrencyUtils.formatInr(salesAmount),
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: salesAmount > 0 ? const Color(0xFF065F46) : AppTheme.textSecondary,
-                        ),
-                      )),
-                      DataCell(Text('$ordersCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600))),
-                      DataCell(Text(CurrencyUtils.formatInr(avgOrder), style: GoogleFonts.outfit(fontSize: 12.5, color: AppTheme.textSecondary))),
-                      DataCell(Text('$convertedCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF0284C7)))),
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: convColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${conversionRate.toStringAsFixed(1)}%',
-                            style: GoogleFonts.outfit(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: convColor,
+                            child: Text(
+                              '${conversionRate.toStringAsFixed(1)}%',
+                              style: GoogleFonts.outfit(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: convColor,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      DataCell(Text('$activeLeadsCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600))),
-                      DataCell(Text(
-                        '$deletedLeadsCount',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: deletedLeadsCount > 0 ? Colors.red.shade600 : AppTheme.textSecondary,
+                        DataCell(Text(
+                          '$activeLeadsCount',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary,
+                          ),
+                        )),
+                        DataCell(Text(
+                          '$deletedLeadsCount',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: deletedLeadsCount > 0 ? Colors.red.shade600 : const Color(0xFF94A3B8),
+                          ),
+                        )),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '$dealersWithOrdersCount/$allConvertedCount (${activationRate.toStringAsFixed(0)}%)',
+                                style: GoogleFonts.outfit(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: actColor,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              SizedBox(
+                                width: 72,
+                                height: 4,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(2),
+                                  child: LinearProgressIndicator(
+                                    value: (activationRate / 100).clamp(0.0, 1.0),
+                                    backgroundColor: const Color(0xFFF1F5F9),
+                                    valueColor: AlwaysStoppedAnimation<Color>(actColor),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        DataCell(
+                          InkWell(
+                            onTap: openModal,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.analytics_outlined, size: 13, color: AppTheme.primaryColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Breakdown',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primaryColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                  // Team Total Summary Footer Row
+                  DataRow(
+                    color: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
+                    cells: [
+                      DataCell(Text(
+                        'Team Total (${rowsData.length} agents)',
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
                       )),
                       DataCell(Text(
-                        '$dealersWithOrdersCount/$allConvertedCount (${activationRate.toStringAsFixed(0)}%)',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7E22CE),
-                        ),
+                        CurrencyUtils.formatInr(sumSales),
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, color: const Color(0xFF065F46)),
                       )),
-                      DataCell(
-                        OutlinedButton(
-                          onPressed: openModal,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.primaryColor,
-                            side: const BorderSide(color: AppTheme.borderColor),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            'View Breakdown',
-                            style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
+                      DataCell(Text(
+                        '$sumOrders',
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                      )),
+                      DataCell(Text(
+                        CurrencyUtils.formatInr(totalAvgOrder),
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+                      )),
+                      DataCell(Text(
+                        '$sumConverted',
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, color: const Color(0xFF0284C7)),
+                      )),
+                      DataCell(Text(
+                        '${teamConvPct.toStringAsFixed(1)}%',
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                      )),
+                      DataCell(Text(
+                        '$sumActive',
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                      )),
+                      DataCell(Text(
+                        '$sumDeleted',
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.red.shade600),
+                      )),
+                      DataCell(Text(
+                        '$sumWithOrders/$sumAllConverted (${teamActPct.toStringAsFixed(0)}%)',
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF7C3AED)),
+                      )),
+                      const DataCell(SizedBox.shrink()),
                     ],
-                  );
-                }).toList(),
+                  ),
+                ],
               ),
             ),
           ),
