@@ -2711,7 +2711,6 @@ class _LeadsTableState extends State<_LeadsTable> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: widget.leads.length,
-          itemExtent: 88, // Fits status badge, stage, touched timestamp, and follow-up pill without clipping
           addRepaintBoundaries: true,
           itemBuilder: (context, index) {
             final lead = widget.leads[index];
