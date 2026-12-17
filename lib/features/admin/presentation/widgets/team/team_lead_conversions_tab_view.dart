@@ -31,6 +31,8 @@ class _TeamLeadConversionsTabViewState
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   DateTimeRange? _conversionDateRange;
+  int _sortColumnIndex = 1; // Default sort: Revenue descending
+  bool _sortAscending = false;
 
   @override
   void dispose() {
@@ -1263,7 +1265,7 @@ class _TeamLeadConversionsTabViewState
               ],
             ),
           )
-        else
+        else if (widget.isMobile)
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -1355,8 +1357,354 @@ class _TeamLeadConversionsTabViewState
                 isTimeframeFiltered: isFiltered,
               );
             },
+          )
+        else
+          _buildAgentsDataTable(
+            context,
+            filteredAgents: filteredAgents,
+            allConvertedDealersMap: allConvertedDealersMap,
+            timeframeConvertedDealersMap: timeframeConvertedDealersMap,
+            activeLeadsMap: activeLeadsMap,
+            deletedLeadsMap: deletedLeadsMap,
+            agentOrdersMap: agentOrdersMap,
+            dealersWithOrdersMap: dealersWithOrdersMap,
+            agentOrdersCountMap: agentOrdersCountMap,
+            agentSalesAmountMap: agentSalesAmountMap,
+            dealerSalesAmountMap: dealerSalesAmountMap,
+            dealerOrdersCountMap: dealerOrdersCountMap,
+            isFiltered: isFiltered,
           ),
       ],
+    );
+  }
+
+  Widget _buildAgentsDataTable(
+    BuildContext context, {
+    required List<Map<String, dynamic>> filteredAgents,
+    required Map<String, List<Map<String, dynamic>>> allConvertedDealersMap,
+    required Map<String, List<Map<String, dynamic>>> timeframeConvertedDealersMap,
+    required Map<String, List<Map<String, dynamic>>> activeLeadsMap,
+    required Map<String, List<Map<String, dynamic>>> deletedLeadsMap,
+    required Map<String, List<Map<String, dynamic>>> agentOrdersMap,
+    required Map<String, Set<String>> dealersWithOrdersMap,
+    required Map<String, int> agentOrdersCountMap,
+    required Map<String, double> agentSalesAmountMap,
+    required Map<String, double> dealerSalesAmountMap,
+    required Map<String, int> dealerOrdersCountMap,
+    required bool isFiltered,
+  }) {
+    final rowsData = filteredAgents.map((agent) {
+      final agentId = agent['_id']?.toString() ?? '';
+      final allConvertedDealers = allConvertedDealersMap[agentId] ?? [];
+      final timeframeConversions = timeframeConvertedDealersMap[agentId] ?? [];
+      final activeLeads = activeLeadsMap[agentId] ?? [];
+      final deletedLeads = deletedLeadsMap[agentId] ?? [];
+      final agentOrders = agentOrdersMap[agentId] ?? [];
+      final convertedCount = isFiltered
+          ? timeframeConversions.length
+          : allConvertedDealers.length;
+      final totalAssigned =
+          convertedCount + activeLeads.length + deletedLeads.length;
+      final double conversionRate =
+          totalAssigned > 0 ? (convertedCount / totalAssigned) * 100 : 0.0;
+      final dealersWithOrdersSet = dealersWithOrdersMap[agentId] ?? {};
+      final agentOrdersCount = agentOrdersCountMap[agentId] ?? 0;
+      final double activationRate = allConvertedDealers.isNotEmpty
+          ? (dealersWithOrdersSet.length / allConvertedDealers.length) * 100
+          : 0.0;
+      final double salesAmount = agentSalesAmountMap[agentId] ?? 0.0;
+      final double avgOrder =
+          agentOrdersCount > 0 ? salesAmount / agentOrdersCount : 0.0;
+
+      final agentName =
+          '${agent['firstName'] ?? ''} ${agent['lastName'] ?? ''}'.trim();
+      final name = agentName.isNotEmpty
+          ? agentName
+          : (agent['shopName'] ?? agent['email'] ?? 'Sales Agent').toString();
+
+      final sortedDealers = List<Map<String, dynamic>>.from(allConvertedDealers)
+        ..sort((a, b) {
+          final aId = (a['_id'] ?? a['\$oid'] ?? a['id'])?.toString() ?? '';
+          final bId = (b['_id'] ?? b['\$oid'] ?? b['id'])?.toString() ?? '';
+          final aSales = dealerSalesAmountMap[aId] ?? 0.0;
+          final bSales = dealerSalesAmountMap[bId] ?? 0.0;
+          if (aSales != bSales) return bSales.compareTo(aSales);
+          final aOrders = dealerOrdersCountMap[aId] ?? 0;
+          final bOrders = dealerOrdersCountMap[bId] ?? 0;
+          return bOrders.compareTo(aOrders);
+        });
+
+      return {
+        'agent': agent,
+        'name': name,
+        'email': (agent['email'] ?? '').toString(),
+        'phone': (agent['phoneNumber'] ?? '').toString(),
+        'salesAmount': salesAmount,
+        'ordersCount': agentOrdersCount,
+        'avgOrder': avgOrder,
+        'convertedCount': convertedCount,
+        'allConvertedCount': allConvertedDealers.length,
+        'conversionRate': conversionRate,
+        'activeLeadsCount': activeLeads.length,
+        'deletedLeadsCount': deletedLeads.length,
+        'dealersWithOrdersCount': dealersWithOrdersSet.length,
+        'activationRate': activationRate,
+        'sortedDealers': sortedDealers,
+        'activeLeads': activeLeads,
+        'deletedLeads': deletedLeads,
+        'agentOrders': agentOrders,
+        'timeframeCount': timeframeConversions.length,
+      };
+    }).toList();
+
+    rowsData.sort((a, b) {
+      int cmp = 0;
+      switch (_sortColumnIndex) {
+        case 0:
+          cmp = (a['name'] as String)
+              .toLowerCase()
+              .compareTo((b['name'] as String).toLowerCase());
+          break;
+        case 1:
+          cmp = (a['salesAmount'] as double).compareTo(b['salesAmount'] as double);
+          break;
+        case 2:
+          cmp = (a['ordersCount'] as int).compareTo(b['ordersCount'] as int);
+          break;
+        case 3:
+          cmp = (a['avgOrder'] as double).compareTo(b['avgOrder'] as double);
+          break;
+        case 4:
+          cmp = (a['convertedCount'] as int).compareTo(b['convertedCount'] as int);
+          break;
+        case 5:
+          cmp = (a['conversionRate'] as double)
+              .compareTo(b['conversionRate'] as double);
+          break;
+        case 6:
+          cmp = (a['activeLeadsCount'] as int)
+              .compareTo(b['activeLeadsCount'] as int);
+          break;
+        case 7:
+          cmp = (a['deletedLeadsCount'] as int)
+              .compareTo(b['deletedLeadsCount'] as int);
+          break;
+        case 8:
+          cmp = (a['activationRate'] as double)
+              .compareTo(b['activationRate'] as double);
+          break;
+      }
+      return _sortAscending ? cmp : -cmp;
+    });
+
+    void onSort(int colIdx, bool asc) {
+      setState(() {
+        _sortColumnIndex = colIdx;
+        _sortAscending = asc;
+      });
+    }
+
+    final headerStyle = GoogleFonts.outfit(
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+      color: AppTheme.textSecondary,
+    );
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: DataTable(
+                sortColumnIndex: _sortColumnIndex,
+                sortAscending: _sortAscending,
+                headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                headingRowHeight: 44,
+                dataRowMinHeight: 56,
+                dataRowMaxHeight: 64,
+                horizontalMargin: 16,
+                columnSpacing: 20,
+                showCheckboxColumn: false,
+                columns: [
+                  DataColumn(label: Text('Sales Agent', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Sales Revenue', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Orders', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Avg Order', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Converted', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Conv. %', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Active Leads', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Deleted', style: headerStyle), onSort: onSort),
+                  DataColumn(numeric: true, label: Text('Activation', style: headerStyle), onSort: onSort),
+                  DataColumn(label: Text('Action', style: headerStyle)),
+                ],
+                rows: rowsData.map((r) {
+                  final name = r['name'] as String;
+                  final email = r['email'] as String;
+                  final phone = r['phone'] as String;
+                  final salesAmount = r['salesAmount'] as double;
+                  final ordersCount = r['ordersCount'] as int;
+                  final avgOrder = r['avgOrder'] as double;
+                  final convertedCount = r['convertedCount'] as int;
+                  final allConvertedCount = r['allConvertedCount'] as int;
+                  final conversionRate = r['conversionRate'] as double;
+                  final activeLeadsCount = r['activeLeadsCount'] as int;
+                  final deletedLeadsCount = r['deletedLeadsCount'] as int;
+                  final dealersWithOrdersCount = r['dealersWithOrdersCount'] as int;
+                  final activationRate = r['activationRate'] as double;
+
+                  final convColor = conversionRate >= 35
+                      ? const Color(0xFF059669)
+                      : (conversionRate >= 15 ? const Color(0xFFD97706) : const Color(0xFF64748B));
+
+                  void openModal() {
+                    _showAgentBreakdownModal(
+                      context,
+                      agent: r['agent'] as Map<String, dynamic>,
+                      name: name,
+                      convertedDealers: r['sortedDealers'] as List<Map<String, dynamic>>,
+                      activeLeads: r['activeLeads'] as List<Map<String, dynamic>>,
+                      deletedLeads: r['deletedLeads'] as List<Map<String, dynamic>>,
+                      agentOrders: r['agentOrders'] as List<Map<String, dynamic>>,
+                      dealerSalesAmountMap: dealerSalesAmountMap,
+                      dealerOrdersCountMap: dealerOrdersCountMap,
+                      totalSalesAmount: salesAmount,
+                      conversionRate: conversionRate,
+                      dealersWithOrdersCount: dealersWithOrdersCount,
+                      totalDealerOrders: ordersCount,
+                      isTimeframeFiltered: isFiltered,
+                      timeframeConversionsCount: r['timeframeCount'] as int,
+                    );
+                  }
+
+                  return DataRow(
+                    onSelectChanged: (_) => openModal(),
+                    cells: [
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              radius: 15,
+                              backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
+                              child: Text(
+                                name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                style: GoogleFonts.outfit(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primaryColor,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  [if (email.isNotEmpty) email, if (phone.isNotEmpty) phone].join(' • '),
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      DataCell(Text(
+                        CurrencyUtils.formatInr(salesAmount),
+                        style: GoogleFonts.outfit(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: salesAmount > 0 ? const Color(0xFF065F46) : AppTheme.textSecondary,
+                        ),
+                      )),
+                      DataCell(Text('$ordersCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600))),
+                      DataCell(Text(CurrencyUtils.formatInr(avgOrder), style: GoogleFonts.outfit(fontSize: 12.5, color: AppTheme.textSecondary))),
+                      DataCell(Text('$convertedCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF0284C7)))),
+                      DataCell(
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: convColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${conversionRate.toStringAsFixed(1)}%',
+                            style: GoogleFonts.outfit(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: convColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      DataCell(Text('$activeLeadsCount', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600))),
+                      DataCell(Text(
+                        '$deletedLeadsCount',
+                        style: GoogleFonts.outfit(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: deletedLeadsCount > 0 ? Colors.red.shade600 : AppTheme.textSecondary,
+                        ),
+                      )),
+                      DataCell(Text(
+                        '$dealersWithOrdersCount/$allConvertedCount (${activationRate.toStringAsFixed(0)}%)',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF7E22CE),
+                        ),
+                      )),
+                      DataCell(
+                        OutlinedButton(
+                          onPressed: openModal,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.primaryColor,
+                            side: const BorderSide(color: AppTheme.borderColor),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'View Breakdown',
+                            style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
