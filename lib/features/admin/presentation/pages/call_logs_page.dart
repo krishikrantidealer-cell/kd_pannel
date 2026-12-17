@@ -681,6 +681,18 @@ class _CallLogsPageState extends State<CallLogsPage> {
     }
   }
 
+  String _normalizePhone10(String raw) {
+    var d = raw.replaceAll(RegExp(r'\D'), '');
+    if (d.length > 10 && d.startsWith('91')) {
+      d = d.substring(2);
+    }
+    d = d.replaceFirst(RegExp(r'^0+'), '');
+    if (d.length > 10 && d.startsWith('91')) {
+      d = d.substring(2);
+    }
+    return d;
+  }
+
   void _openDispositionDialog(dynamic callLog) {
     final logId = callLog['_id']?.toString() ?? '';
     final contact = callLog['contactId'];
@@ -689,9 +701,7 @@ class _CallLogsPageState extends State<CallLogsPage> {
         callLog['metadata']?['payload']?['customer_identifier'] ??
         (contact is Map ? contact['phone'] : null) ??
         '').toString();
-    final phone = rawPhone == 'Unknown'
-        ? ''
-        : rawPhone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^91'), '').replaceFirst(RegExp(r'^0+'), '');
+    final phone = rawPhone == 'Unknown' ? '' : _normalizePhone10(rawPhone);
     final name = contact is Map ? contact['name']?.toString() : null;
     final initialDisposition = callLog['userDisposition']?.toString();
     final initialNotes = callLog['notes']?.toString();
@@ -1984,7 +1994,7 @@ class _CallLogsPageState extends State<CallLogsPage> {
                                                final name = agent['name'] ?? '${agent['firstName'] ?? ''} ${agent['lastName'] ?? ''}'.trim();
                                                final phone = agent['phoneNumber'] ?? agent['mobileNumber'] ?? '';
                                                final displayName = name.isNotEmpty ? name : (agent['email'] ?? 'Agent');
-                                               final shortPhone = phone.toString().replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^91'), '');
+                                               final shortPhone = _normalizePhone10(phone.toString());
 
                                                return DropdownMenuItem<String>(
                                                  value: agent['_id']?.toString() ?? '',
@@ -2154,7 +2164,7 @@ class _CallLogsPageState extends State<CallLogsPage> {
                                           'Unknown').toString();
                                       final String customerPhone = rawCustPhone == 'Unknown'
                                           ? 'Unknown'
-                                          : rawCustPhone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^91'), '').replaceFirst(RegExp(r'^0+'), '');
+                                          : _normalizePhone10(rawCustPhone);
                                       final String contactName = (contact?['name'] ?? '').toString().trim();
                                       final agent = log['agentId'] is Map ? log['agentId'] : {};
                                       final String agentName = '${agent['firstName'] ?? ''} ${agent['lastName'] ?? ''}'.trim();
