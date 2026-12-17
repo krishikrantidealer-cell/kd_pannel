@@ -2711,7 +2711,7 @@ class _LeadsTableState extends State<_LeadsTable> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: widget.leads.length,
-          itemExtent: 68, // Massive optimization: bypass height calculation
+          itemExtent: 88, // Fits status badge, stage, touched timestamp, and follow-up pill without clipping
           addRepaintBoundaries: true,
           itemBuilder: (context, index) {
             final lead = widget.leads[index];
@@ -3472,7 +3472,7 @@ class _LeadRowState extends State<_LeadRow> {
     return Expanded(
       flex: (flex * 10).toInt(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         child: Text(
           text,
           textAlign: textAlign,
@@ -3493,7 +3493,7 @@ class _LeadRowState extends State<_LeadRow> {
     return Expanded(
       flex: (flex * 10).toInt(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         child: Row(
           children: [
             const Icon(
@@ -3566,7 +3566,7 @@ class _LeadRowState extends State<_LeadRow> {
     return Expanded(
       flex: (flex * 10).toInt(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         child: Align(
           alignment: Alignment.centerLeft,
           child: Column(
