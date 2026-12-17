@@ -902,9 +902,19 @@ class _TeamLeadConversionsTabViewState
     final dealersState = context.watch<DealersBloc>().state;
     final allOrders = dealersState.allRawOrders;
 
-    final allSalesAgents = widget.state.allRawUsers
-        .where((u) => u['role'] == 'sales')
-        .toList();
+    final allSalesAgents = widget.state.allRawUsers.where((u) {
+      if (u['role'] != 'sales') return false;
+      final fullName =
+          '${u['firstName'] ?? ''} ${u['lastName'] ?? ''}'.trim().toLowerCase();
+      final email = (u['email'] ?? '').toString().trim().toLowerCase();
+      if (fullName == 'eram istiyaque' ||
+          fullName == 'ram charan' ||
+          email == 'sales6.essential@gmail.com' ||
+          email == 'agronomistebs@gmail.com') {
+        return false;
+      }
+      return true;
+    }).toList();
 
     final Set<String> salesAgentIds = allSalesAgents
         .map((a) => (a['_id'] ?? a['\$oid'] ?? a['id'])?.toString())
